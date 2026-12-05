@@ -9,7 +9,7 @@ type Filter = 'All' | Status;
 const FILTERS: Filter[] = ['All', 'Applied', 'Interview', 'Offer', 'Rejected'];
 
 export default function HomeScreen() {
-  const { applications, isLoaded } = useApplications();
+  const { applications, isLoaded, storageError } = useApplications();
   const [filter, setFilter] = useState<Filter>('All');
 
   const sorted = useMemo(
@@ -48,6 +48,12 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {storageError && (
+        <Text accessibilityRole="alert" style={styles.storageError}>
+          {storageError}
+        </Text>
+      )}
+
       <View style={styles.listHeader}>
         <Text style={styles.listTitle}>Applications</Text>
         <Text style={styles.listCount}>{visible.length} {visible.length === 1 ? 'result' : 'results'}</Text>
@@ -78,7 +84,11 @@ export default function HomeScreen() {
         })}
       </ScrollView>
 
-      {isLoaded && visible.length === 0 ? (
+      {!isLoaded ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>Loading saved applications…</Text>
+        </View>
+      ) : visible.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>
             {applications.length === 0 ? 'No applications yet' : `No ${filter} applications`}
@@ -120,7 +130,8 @@ export default function HomeScreen() {
       )}
 
       <Pressable
-        style={styles.addButton}
+        style={[styles.addButton, !isLoaded && styles.addDisabled]}
+        disabled={!isLoaded}
         onPress={() => router.push('/application/new')}
       >
         <Text style={styles.addButtonText}>+  Add application</Text>
@@ -146,6 +157,7 @@ const styles = StyleSheet.create({
   listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 18, marginTop: 22, marginBottom: 10 },
   listTitle: { color: '#19233C', fontSize: 19, fontWeight: '800' },
   listCount: { color: '#7B879A', fontSize: 12, fontWeight: '600' },
+  storageError: { color: '#A52B31', backgroundColor: '#FFF0F0', marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 10, fontSize: 13 },
   filterScroll: { height: 48, flexGrow: 0, flexShrink: 0 },
   filters: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 6, gap: 8 },
   filterButton: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: '#E1E6EF', borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: '#FFFFFF' },
@@ -171,5 +183,6 @@ const styles = StyleSheet.create({
   emptyTitle: { color: '#19233C', fontSize: 20, fontWeight: '800' },
   emptyText: { color: '#667085', textAlign: 'center', marginTop: 8, lineHeight: 20 },
   addButton: { position: 'absolute', left: 16, right: 16, bottom: 12, backgroundColor: '#2457D6', borderRadius: 16, alignItems: 'center', paddingVertical: 15, shadowColor: '#2457D6', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.22, shadowRadius: 12, elevation: 5 },
+  addDisabled: { opacity: 0.55 },
   addButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
 });

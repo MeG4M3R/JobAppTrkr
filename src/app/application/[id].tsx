@@ -16,7 +16,13 @@ function todayString() {
 export default function ApplicationFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
-  const { applications, addApplication, updateApplication, removeApplication } = useApplications();
+  const {
+    applications,
+    storageError,
+    addApplication,
+    updateApplication,
+    removeApplication,
+  } = useApplications();
   const existing = isNew ? undefined : applications.find((item) => item.id === id);
 
   const defaultValues: ApplicationFormValues = existing ?? {
@@ -42,7 +48,7 @@ export default function ApplicationFormScreen() {
   } = useForm<ApplicationFormValues>({
     resolver: zodResolver(applicationSchema),
     defaultValues,
-    mode: 'onSubmit',
+    mode: 'onChange',
   });
 
   useEffect(() => {
@@ -56,13 +62,34 @@ export default function ApplicationFormScreen() {
       ...values,
       id: isNew ? Date.now().toString() : id,
     };
-    if (isNew) await addApplication(application);
-    else await updateApplication(application);
-    router.back();
+    try {
+      if (isNew) await addApplication(application);
+      else await updateApplication(application);
+      router.back();
+    } catch {
+      return;
+    }
   };
 
   const confirmDelete = () => {
     if (!existing) return;
+
+    const deleteApplication = async () => {
+      try {
+        await removeApplication(existing.id);
+        router.back();
+      } catch {
+        return;
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('Delete application?\n\nThis cannot be undone.')) {
+        void deleteApplication();
+      }
+      return;
+    }
+
     Alert.alert(
       'Delete application?',
       'This cannot be undone.',
@@ -71,10 +98,7 @@ export default function ApplicationFormScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: async () => {
-            await removeApplication(existing.id);
-            router.back();
-          },
+          onPress: () => void deleteApplication(),
         },
       ]
     );
@@ -92,6 +116,11 @@ export default function ApplicationFormScreen() {
       >
         <Text style={styles.heading}>{isNew ? 'New application' : 'Edit application'}</Text>
         <Text style={styles.intro}>Add the details below to keep your job search organized.</Text>
+        {storageError && (
+          <Text accessibilityRole="alert" style={styles.storageError}>
+            {storageError}
+          </Text>
+        )}
         <Text style={styles.sectionTitle}>ROLE DETAILS</Text>
 
         <Controller
@@ -371,6 +400,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },
   heading: { color: '#19233C', fontSize: 26, fontWeight: '800' },
   intro: { color: '#748096', fontSize: 13, lineHeight: 19, marginTop: 5, marginBottom: 22 },
+  storageError: { color: '#A52B31', backgroundColor: '#FFF0F0', padding: 12, borderRadius: 10, fontSize: 13, lineHeight: 18, marginBottom: 16 },
   sectionTitle: { color: '#8A95A7', fontSize: 10, fontWeight: '800', letterSpacing: 1.4, marginBottom: 10, marginTop: 2 },
   field: { marginBottom: 15 },
   label: { color: '#344054', fontSize: 12, fontWeight: '700', marginBottom: 7, marginLeft: 2 },

@@ -6,12 +6,12 @@ const STORAGE_KEY = 'job-applications-v1';
 export async function loadApplications(): Promise<JobApplication[]> {
   const stored = await AsyncStorage.getItem(STORAGE_KEY);
   if (!stored) return [];
-  try {
-    const parsed: unknown = JSON.parse(stored);
-    return Array.isArray(parsed) ? (parsed as JobApplication[]) : [];
-  } catch {
-    return [];
+
+  const parsed: unknown = JSON.parse(stored);
+  if (!Array.isArray(parsed)) {
+    throw new Error('Saved application data is not in the expected format.');
   }
+  return parsed as JobApplication[];
 }
 
 export async function saveApplications(applications: JobApplication[]): Promise<void> {

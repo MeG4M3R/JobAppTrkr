@@ -5,6 +5,7 @@ import { JobApplication } from '@/types/application';
 type ApplicationsContextValue = {
   applications: JobApplication[];
   isLoaded: boolean;
+  storageError: string | null;
   addApplication: (application: JobApplication) => Promise<void>;
   updateApplication: (application: JobApplication) => Promise<void>;
   removeApplication: (id: string) => Promise<void>;
@@ -12,22 +13,41 @@ type ApplicationsContextValue = {
 
 const ApplicationsContext = createContext<ApplicationsContextValue | null>(null);
 
+function getStorageError(action: 'load' | 'save', error: unknown) {
+  const detail = error instanceof Error ? error.message : 'Please try again.';
+  return `Could not ${action} saved applications: ${detail}`;
+}
+
 export function ApplicationsProvider({ children }: { children: ReactNode }) {
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     loadApplications()
-      .then((stored) => active && setApplications(stored))
-      .catch(() => active && setApplications([]))
+      .then((stored) => {
+        if (active) {
+          setApplications(stored);
+          setStorageError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setStorageError(getStorageError('load', error));
+      })
       .finally(() => active && setIsLoaded(true));
     return () => { active = false; };
   }, []);
 
   const persist = async (next: JobApplication[]) => {
-    setApplications(next);
-    await saveApplications(next);
+    try {
+      await saveApplications(next);
+      setApplications(next);
+      setStorageError(null);
+    } catch (error) {
+      setStorageError(getStorageError('save', error));
+      throw error;
+    }
   };
 
   return (
@@ -35,6 +55,7 @@ export function ApplicationsProvider({ children }: { children: ReactNode }) {
       value={{
         applications,
         isLoaded,
+        storageError,
         addApplication: async (application) => persist([application, ...applications]),
         updateApplication: async (application) =>
           persist(applications.map((item) => (item.id === application.id ? application : item))),
